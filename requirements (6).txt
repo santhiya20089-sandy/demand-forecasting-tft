@@ -1,0 +1,13 @@
+numpy
+pandas
+scikit-learn
+statsmodels
+xgboost
+shap
+scipy
+matplotlib
+torch
+lightning
+pytorch-forecasting
+fastapi
+uvicorn

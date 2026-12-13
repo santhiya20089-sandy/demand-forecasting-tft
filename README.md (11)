@@ -1,0 +1,67 @@
+# AI Demand Forecasting with Temporal Fusion Transformer
+
+Multi-horizon, explainable demand forecasting for an FMCG retailer (500+ SKUs, 50 DCs).
+Target: **15-20% WMAPE reduction** vs a moving-average baseline.
+
+## Problem
+Chronic stockouts (~$15M lost/yr) and excess slow-moving inventory (~$25M tied up). The existing
+moving-average system ignores promotions, competitor pricing and macro indicators.
+
+## Approach
+| Level | Models | File |
+|---|---|---|
+| Baseline | Moving average | `baseline.py` |
+| Intermediate | XGBoost + lag/rolling/holiday features | `baseline.py` |
+| Advanced | Temporal Fusion Transformer (p10/p50/p90) | `train_tft.py` |
+
+- **Static:** SKU, category
+- **Known future:** promo, holiday, price, competitor price, calendar
+- **Unknown:** sales lags, web trends, macro index
+
+## Project files
+| File | Purpose |
+|---|---|
+| `data.py` | Synthetic data generator, loader, WMAPE metric |
+| `baseline.py` | Baseline + XGBoost, prints WMAPE improvement |
+| `train_tft.py` | Trains TFT, saves checkpoint |
+| `explain.py` | SHAP (XGBoost) + TFT variable importance |
+| `app.py` | FastAPI `/forecast/{sku}` endpoint |
+| `monitor.py` | PSI/KS drift detection + retrain trigger |
+| `Dockerfile` | Container for deployment |
+
+## Run
+```bash
+pip install -r requirements.txt
+python baseline.py
+python train_tft.py
+python explain.py
+uvicorn app:app --reload
+```
+Open `http://localhost:8000/docs` and try `/forecast/sku_000`.
+
+## Docker
+```bash
+docker build -t demand-forecast .
+docker run -p 8000:8000 demand-forecast
+```
+(Run `train_tft.py` first so `models/` exists, or train inside the image.)
+
+## Real data
+Replace the synthetic data with the M5 (Walmart) or Favorita (Kaggle) dataset. Save it as
+`data/sales.csv` with the same columns as `data.py` produces.
+
+## AWS deployment (free tier)
+- Train on SageMaker Studio Lab (free GPU)
+- Store datasets/models in S3
+- Run the FastAPI container on EC2 t2.micro
+- Schedule `monitor.py` with Lambda or cron; send metrics to CloudWatch
+
+## Roadmap
+- Multi-task TFT (sales + inventory)
+- GNN for cross-product demand links
+- LLM features from news/social sentiment
+- Anomaly detection for supply disruptions
+
+## Notes
+- SHAP is applied to the XGBoost model; the TFT is explained through its built-in attention and variable selection weights.
+- `/forecast` fills future promo/holiday inputs with defaults. In production, pass the real promotional calendar.
